@@ -16,8 +16,8 @@
 			arch = "arm64";
 			os = "linux";
 			compression = "gzip";
-			load = <0x1 0x00200000>;
-			entry = <0x1 0x00200000>;
+			load = <0x10 0x02000000>;
+			entry = <0x10 0x02000000>;
 			hash-2 {
 				algo = "crc32";
 			};
