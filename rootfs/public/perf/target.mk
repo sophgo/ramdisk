@@ -1,0 +1,3 @@
+ifeq ($(CONFIG_TARGET_PACKAGE_PERF),y)
+TARGET_PACKAGES += perf
+endif

@@ -1,0 +1,8 @@
+config TARGET_PACKAGE_PERF
+	bool "Target package perf"
+	default n
+	help
+	  perf from the SDK kernel tree (linux 5.10, tools/perf), statically
+	  linked with libelf and zlib. stat/record/report/list/bench are tested;
+	  DWARF unwinding, libunwind and scripting are disabled.
+	  Needs CONFIG_PERF_EVENTS=y in the kernel.

@@ -185,6 +185,120 @@ void print_fun(char *name, uint32_t value)
 	printf("\n");
 }
 
+/*
+ * Resolve the function string that a pin is currently muxed to,
+ * given the pin name and the value read from its mux register.
+ * Returns NULL when the value does not map to a known function.
+ */
+const char *get_current_func(const char *pinname, uint32_t value)
+{
+	uint32_t i = 0;
+	uint32_t max_fun_num = NELEMS(cv184x_pin_func);
+	char fullname[128];
+
+	snprintf(fullname, sizeof(fullname), "%s%u", pinname, value);
+
+	for (i = 0; i < max_fun_num; i++) {
+		if (strcmp(fullname, cv184x_pin_func[i].name) == 0)
+			return cv184x_pin_func[i].func;
+	}
+
+	return NULL;
+}
+
+/*
+ * Check whether the requested func is already routed to another pin.
+ * A pin function (e.g. IIC2_SDA) must only be driven by a single pin;
+ * routing it to a second pin silently steals the function from the
+ * first one. Returns the number of conflicting pins found and prints
+ * a warning for each of them.
+ */
+int check_func_conflict(const char *target_pin, const char *func)
+{
+	uint32_t i = 0;
+	uint32_t value;
+	const char *cur_func;
+	int conflict = 0;
+
+	for (i = 0; i < NELEMS(cv184x_pin); i++) {
+		/* the pin we are about to program cannot conflict with itself */
+		if (strcmp(cv184x_pin[i].name, target_pin) == 0)
+			continue;
+
+		value = devmem_readl(PINMUX_BASE + cv184x_pin[i].offset);
+		cur_func = get_current_func(cv184x_pin[i].name, value);
+		if (cur_func != NULL && strcmp(cur_func, func) == 0) {
+			printf("WARNING: func '%s' is already used by pin '%s'\n",
+			       func, cv184x_pin[i].name);
+			conflict++;
+		}
+	}
+
+	return conflict;
+}
+
+/*
+ * Scan every pin's current mux setting and report any function that is
+ * driven by more than one pin. Such a function is only allowed to be
+ * routed from a single pin; multiple owners means the signal is being
+ * stolen. Returns the number of conflicting functions found.
+ */
+int scan_conflicts(void)
+{
+	uint32_t i, j;
+	uint32_t value;
+	const char *func_of[NELEMS(cv184x_pin)];
+	int conflicts = 0;
+
+	/* resolve the current function of every pin once */
+	for (i = 0; i < NELEMS(cv184x_pin); i++) {
+		value = devmem_readl(PINMUX_BASE + cv184x_pin[i].offset);
+		func_of[i] = get_current_func(cv184x_pin[i].name, value);
+	}
+
+	for (i = 0; i < NELEMS(cv184x_pin); i++) {
+		int owners = 0;
+
+		if (func_of[i] == NULL)
+			continue;
+
+		/*
+		 * only report from the first pin that owns this func, so
+		 * each conflicting func is printed exactly once.
+		 */
+		for (j = 0; j < i; j++) {
+			if (func_of[j] != NULL &&
+			    strcmp(func_of[j], func_of[i]) == 0)
+				break;
+		}
+		if (j != i)
+			continue;
+
+		for (j = 0; j < NELEMS(cv184x_pin); j++) {
+			if (func_of[j] != NULL &&
+			    strcmp(func_of[j], func_of[i]) == 0)
+				owners++;
+		}
+
+		if (owners > 1) {
+			printf("CONFLICT: func '%s' is driven by %d pins:",
+			       func_of[i], owners);
+			for (j = 0; j < NELEMS(cv184x_pin); j++) {
+				if (func_of[j] != NULL &&
+				    strcmp(func_of[j], func_of[i]) == 0)
+					printf(" %s", cv184x_pin[j].name);
+			}
+			printf("\n");
+			conflicts++;
+		}
+	}
+
+	if (conflicts == 0)
+		printf("No conflict found.\n");
+
+	return conflicts;
+}
+
 void print_usage(void)
 {
 	printf("cvi_pinmux for cv184x\n");
@@ -192,6 +306,7 @@ void print_usage(void)
 	printf("./cvi_pinmux -l          <== List all pins and its func\n");
 	printf("./cvi_pinmux -r pin      <== Get func from pin\n");
 	printf("./cvi_pinmux -w pin/func <== Set func to pin\n");
+	printf("./cvi_pinmux -c          <== Check current config for conflicts\n");
 }
 
 int main(int argc, char *argv[])
@@ -208,7 +323,7 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 
-	while ((opt = getopt(argc, argv, "hplr:w:")) != -1) {
+	while ((opt = getopt(argc, argv, "hplcr:w:")) != -1) {
 		switch (opt) {
 		case 'r':
 			for (i = 0; i < NELEMS(cv184x_pin); i++) {
@@ -244,6 +359,14 @@ int main(int argc, char *argv[])
 				f_val = convert_func_to_value(pin, func);
 				if (f_val == INVALID_PIN)
 					return 1;
+
+				if (check_func_conflict(pin, func)) {
+					printf("ERROR: func '%s' is already occupied, refuse to write to '%s'.\n",
+					       func, pin);
+					printf("       Switch the conflicting pin away first.\n");
+					return 1;
+				}
+
 				devmem_writel(PINMUX_BASE + cv184x_pin[i].offset, f_val);
 
 				printf("register: %x\n", PINMUX_BASE + cv184x_pin[i].offset);
@@ -266,6 +389,10 @@ int main(int argc, char *argv[])
 				// printf("value %d\n", value);
 				print_fun(cv184x_pin[i].name, value);
 			}
+			break;
+
+		case 'c':
+			scan_conflicts();
 			break;
 
 		case 'h':

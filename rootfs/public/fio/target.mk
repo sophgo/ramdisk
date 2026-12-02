@@ -1,0 +1,3 @@
+ifeq ($(CONFIG_TARGET_PACKAGE_FIO),y)
+TARGET_PACKAGES += fio
+endif

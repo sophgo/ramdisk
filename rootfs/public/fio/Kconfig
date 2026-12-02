@@ -1,0 +1,8 @@
+config TARGET_PACKAGE_FIO
+	bool "Target package fio"
+	default n
+	help
+	  fio Ver: 3.43 (statically linked, with libaio and zlib)
+	  Flexible I/O tester for benchmarking and stress testing block
+	  devices and filesystems.
+	  The libaio engine needs CONFIG_AIO=y in the kernel.

@@ -1,5 +1,6 @@
 config TARGET_PACKAGE_IPERF3
 	bool "Target package iperf3 tools"
 	default n
+	select TARGET_PACKAGE_LIBIPERF
 	help
 	  target package iperf3-3.12

@@ -1,0 +1,7 @@
+config TARGET_PACKAGE_MEMTESTER
+	bool "Target package memtester"
+	default n
+	help
+	  memtester Ver: 4.7.1 (statically linked)
+	  A userspace utility for testing the memory subsystem for faults.
+	  Usage example: memtester 16M 1
