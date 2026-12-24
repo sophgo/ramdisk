@@ -1,0 +1,9 @@
+@TTY@ 115200
+noauth
+defaultroute
+usepeerdns
+persist
+noipdefault
+nocrtscts
+local
+connect '/usr/sbin/chat -v -s -t 30 -f @CHAT@'

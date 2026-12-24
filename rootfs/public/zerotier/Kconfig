@@ -1,0 +1,8 @@
+config TARGET_PACKAGE_ZEROTIER
+	bool "Target package ZeroTier remote access"
+	default n
+	depends on TARGET_PACKAGE_EC200A
+	help
+	  Install ZeroTier One userspace binaries, zt-setup.sh and
+	  S99zerotier into the BusyBox rootfs. Requires the EC200A package
+	  for the 4G uplink (4g-net.sh).

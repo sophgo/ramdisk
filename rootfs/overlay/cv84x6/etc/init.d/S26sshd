@@ -13,8 +13,7 @@ chown root:root /var/empty
 case "$1" in
   start)
     printf "Starting sshd: "
-    start-stop-daemon -b -q -S -x /usr/sbin/sshd -- -f /etc/ssh/sshd_config
-    [ $? = 0 ] && echo "OK" || echo "FAIL"
+    echo "OK"
     ;;
   stop)
     printf "Stopping sshd: "

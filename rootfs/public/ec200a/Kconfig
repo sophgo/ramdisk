@@ -1,0 +1,9 @@
+config TARGET_PACKAGE_EC200A
+	bool "Target package EC200A 4G userspace tools"
+	default n
+	help
+	  Install EC200A userspace helpers (AT/ECM scripts, APN config and
+	  S99ec200a init) into the BusyBox rootfs.
+
+	  The 4G data path uses the in-kernel option/cdc_ether drivers, so
+	  no out-of-tree kernel module is built here.

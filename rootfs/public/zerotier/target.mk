@@ -1,0 +1,3 @@
+ifeq ($(CONFIG_TARGET_PACKAGE_ZEROTIER),y)
+TARGET_PACKAGES += zerotier
+endif

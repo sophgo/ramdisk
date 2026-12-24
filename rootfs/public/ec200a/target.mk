@@ -1,0 +1,3 @@
+ifeq ($(CONFIG_TARGET_PACKAGE_EC200A),y)
+TARGET_PACKAGES += ec200a
+endif

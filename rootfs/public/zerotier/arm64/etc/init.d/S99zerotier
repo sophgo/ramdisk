@@ -1,0 +1,79 @@
+#!/bin/sh
+#
+# ZeroTier init: persist identity, ensure 4G is up, start daemon and join.
+#
+
+PREFIX=/usr/share/zerotier
+BIN=/usr/sbin
+CONF=/etc/zerotier/zerotier.conf
+ZT_HOME=/var/lib/zerotier-one
+
+[ -f "$CONF" ] || CONF=$PREFIX/zerotier.conf
+[ -f "$CONF" ] && . "$CONF"
+[ -f "$CONF.local" ] && . "$CONF.local"
+NETWORK_ID=${NETWORK_ID:-}
+ZT_PERSIST=${ZT_PERSIST:-/mnt/data/zerotier}
+PING_TARGET=${PING_TARGET:-223.5.5.5}
+IFACE=${IFACE:-usb0}
+
+prepare_home() {
+    mkdir -p "$ZT_HOME"
+    if ! mkdir -p "$ZT_PERSIST" 2>/dev/null; then
+        echo "zerotier: $ZT_PERSIST unavailable, identity lives in tmpfs"
+        return 0
+    fi
+    mount | grep -q " $ZT_HOME " && return 0
+    mount -o bind "$ZT_PERSIST" "$ZT_HOME" || \
+        echo "zerotier: bind mount failed, identity lives in tmpfs"
+}
+
+seed_identity() {
+    [ -f "$ZT_HOME/identity.secret" ] && return 0
+    if [ -f "$PREFIX/identity/identity.secret" ]; then
+        cp -f "$PREFIX/identity/identity.secret" "$ZT_HOME/" 2>/dev/null || return 0
+        cp -f "$PREFIX/identity/identity.public" "$ZT_HOME/" 2>/dev/null
+        chmod 600 "$ZT_HOME/identity.secret"
+        echo "zerotier: restored identity from $PREFIX/identity"
+    fi
+}
+
+start() {
+    [ -x "$BIN/zerotier-one" ] || { echo "zerotier: binary missing"; return 0; }
+    [ -n "$NETWORK_ID" ] || { echo "zerotier: NETWORK_ID not configured"; return 0; }
+
+    prepare_home
+    seed_identity
+
+    if ! ifconfig "$IFACE" 2>/dev/null | grep -q "inet addr"; then
+        NET_SH=/usr/share/ec200a/4g-net.sh
+        [ -x "$NET_SH" ] || NET_SH=$PREFIX/4g-net.sh
+        [ -x "$NET_SH" ] && sh "$NET_SH" >/dev/null 2>&1 || true
+    fi
+
+    i=0
+    while [ $i -lt 30 ]; do
+        ping -c1 -W2 "$PING_TARGET" >/dev/null 2>&1 && break
+        i=$((i+1)); sleep 2
+    done
+
+    mkdir -p /dev/net
+    [ -e /dev/net/tun ] || mknod /dev/net/tun c 10 200
+
+    if ! pidof zerotier-one >/dev/null 2>&1; then
+        "$BIN/zerotier-one" "$ZT_HOME" -d
+        sleep 3
+    fi
+
+    "$BIN/zerotier-cli" join "$NETWORK_ID" >/dev/null 2>&1
+}
+
+stop() {
+    killall zerotier-one 2>/dev/null
+}
+
+case "$1" in
+    start)   start ;;
+    stop)    stop ;;
+    restart) stop; sleep 1; start ;;
+    *) echo "usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

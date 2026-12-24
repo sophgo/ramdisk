@@ -39,3 +39,5 @@ include $(TOP_DIR)/ramdisk/rootfs/public/i2c_tool/target.mk
 include $(TOP_DIR)/ramdisk/rootfs/public/pinmux/target.mk
 include $(TOP_DIR)/ramdisk/rootfs/public/envtools/target.mk
 include $(TOP_DIR)/ramdisk/rootfs/public/cvi_ab_boot/target.mk
+include $(TOP_DIR)/ramdisk/rootfs/public/ec200a/target.mk
+include $(TOP_DIR)/ramdisk/rootfs/public/zerotier/target.mk
